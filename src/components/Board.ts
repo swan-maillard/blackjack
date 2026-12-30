@@ -29,9 +29,14 @@ interface DealOptions {
 
 export default class Board {
     public static animationPlaying = false;
-    public static dealingSpeed = 500;
-    public static flipSpeed = 600;
-    public static offsetCards = 26;
+    private static readonly calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    public static dealingSpeed = Board.calm ? 80 : 500;
+    public static flipSpeed = Board.calm ? 80 : 600;
+
+    /** How far each card is shifted from the one under it. It follows the size of the cards. */
+    static get offsetCards(): number {
+        return Math.round(requireEl("deck").clientWidth * 0.24);
+    }
 
     private static getCurrentHand(side: HandType): HTMLElement {
         const sideEl = hands()[side];
@@ -71,7 +76,7 @@ export default class Board {
 
         const front = document.createElement("div");
         front.classList.add("card-face", "card-front");
-        front.style.backgroundImage = `url('${card.getUrl()}')`;
+        front.innerHTML = card.getFace();
 
         inner.append(back, front);
         wrapper.append(inner);
@@ -126,6 +131,24 @@ export default class Board {
         this.animationPlaying = false;
     }
 
+    /** Prints the total of a hand next to its first card. */
+    static showTotal(side: HandType, hand: number, text: string): void {
+        const handEl = Array.from(hands()[side].children).find(
+            (el) => parseInt((el as HTMLElement).dataset.hand ?? "0", 10) === hand,
+        ) as HTMLElement | undefined;
+        const first = handEl?.querySelector<HTMLElement>(".card");
+        if (!handEl || !first) return;
+        let total = handEl.querySelector<HTMLElement>(".total");
+        if (!total) {
+            total = document.createElement("div");
+            total.classList.add("total");
+            handEl.append(total);
+        }
+        total.textContent = text;
+        total.style.left = first.style.left;
+        total.style.top = first.style.top;
+    }
+
     static async revealHoleCard(): Promise<void> {
         const handEl = this.getCurrentHand("DEALER");
         const hidden = handEl.querySelector<HTMLElement>(".hidden-card");
@@ -152,6 +175,7 @@ export default class Board {
 
         const stateMessages = document.querySelectorAll<HTMLElement>(".stateMessage");
         stateMessages.forEach((el) => el.classList.remove("show"));
+        document.querySelectorAll<HTMLElement>(".total").forEach((el) => el.remove());
 
         await sleep(this.dealingSpeed);
         hands().DEALER.innerHTML = "";
@@ -181,6 +205,11 @@ export default class Board {
         await sleep(30);
 
         const nbHands = handsHTML.length;
+        const width = requireEl("deck").clientWidth;
+        const offset = this.offsetCards;
+        // Hands sit two cards apart, or closer when the table is too narrow for that.
+        const room = requireEl("felt").clientWidth / 2 - width / 2 - offset * 1.5 - 8;
+        const spread = Math.min(1, room / (width * (nbHands === 2 ? 1 : 2)));
         for (let i = 0; i < nbHands; i++) {
             const handCards = Array.from(handsHTML[i].children).filter((c) =>
                 c.classList.contains("card"),
@@ -192,8 +221,8 @@ export default class Board {
                     Math.sign((nbHands - 1) / 2 - i) *
                     Math.round(Math.abs((nbHands - 1) / 2 - i));
                 if (nbHands % 2 === 0) coeff -= Math.sign(coeff);
-                c.style.top = `${-50 - j * this.offsetCards}px`;
-                c.style.left = `${coeff * c.clientWidth + j * this.offsetCards}px`;
+                c.style.top = `${Math.round(-0.4 * width) - j * offset}px`;
+                c.style.left = `${Math.round(coeff * width * spread) + j * offset}px`;
             }
         }
         await sleep(this.dealingSpeed);
@@ -211,6 +240,7 @@ export default class Board {
     static async showStateMessage(message: string, hand: number, side: HandType = "PLAYER"): Promise<void> {
         const sideEl = hands()[side];
         const handsHTML = sideEl.children as HTMLCollectionOf<HTMLElement>;
+        requireEl("result").textContent = message.toLowerCase();
         for (let i = 0; i < handsHTML.length; i++) {
             const idx = parseInt(handsHTML[i].dataset.hand ?? "0", 10);
             if (idx !== hand) continue;
@@ -223,7 +253,7 @@ export default class Board {
                 handsHTML[i].appendChild(stateMessage);
             }
             stateMessage.dataset.kind = message.toLowerCase();
-            stateMessage.textContent = message;
+            stateMessage.textContent = message.charAt(0) + message.slice(1).toLowerCase();
 
             // Anchor the badge over the actual cards of THIS hand, so split hands
             // each show their own badge instead of stacking at the same spot.
@@ -237,7 +267,7 @@ export default class Board {
                 const avgLeft = lefts.reduce((a, b) => a + b, 0) / lefts.length;
                 const cardWidth = cardsOfHand[0].clientWidth || 120;
                 stateMessage.style.left = `${avgLeft + cardWidth / 2}px`;
-                stateMessage.style.top = `${topmost - 8}px`;
+                stateMessage.style.top = `${topmost - 10}px`;
             }
 
             if (isNew) await sleep(30);
@@ -300,7 +330,7 @@ export default class Board {
         const cards = Array.from(handEl.children).filter((c) =>
             c.classList.contains("card"),
         ) as HTMLElement[];
-        let centerLeft = 60; // .hand2 is 120 wide
+        let centerLeft = handEl.clientWidth / 2;
         if (cards.length > 0) {
             const lefts = cards.map((c) => parseInt(c.style.left, 10) || 0);
             const avg = lefts.reduce((a, b) => a + b, 0) / lefts.length;

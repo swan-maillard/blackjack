@@ -117,6 +117,14 @@ export default class Game {
         this._buttons.DOUBLE.classList.add("disabled");
         this._buttons.SPLIT.classList.add("disabled");
         this.clearRecommendation();
+        this.syncDisabled();
+    }
+
+    /** The look comes from the class, this tells the browser and screen readers. */
+    private syncDisabled(): void {
+        for (const button of Object.values(this._buttons)) {
+            button.setAttribute("aria-disabled", String(button.classList.contains("disabled")));
+        }
     }
 
     private enableButtons(): void {
@@ -126,6 +134,7 @@ export default class Game {
         this._buttons.HIT.classList.remove("disabled");
         if (this.canDouble()) this._buttons.DOUBLE.classList.remove("disabled");
         if (this.canSplit()) this._buttons.SPLIT.classList.remove("disabled");
+        this.syncDisabled();
 
         // In learning mode, glow the recommended button and update the chart panel.
         if (this._mode === Mode.LEARNING) {
@@ -183,7 +192,9 @@ export default class Game {
     }
 
     private formatMoney(amount: number): string {
-        return "$" + amount.toLocaleString("en-US");
+        // A blackjack can pay half a dollar.
+        const digits = Number.isInteger(amount) ? 0 : 2;
+        return "$" + amount.toLocaleString("en-US", { minimumFractionDigits: digits });
     }
 
     private _totalBet(): number {
@@ -283,8 +294,8 @@ export default class Game {
         await this.dealOne("PLAYER", false);
         await this.dealOne("DEALER", false);
         await this.dealOne("PLAYER", false);
-        await this.dealOne("DEALER", true);
         this._holeHidden = true;
+        await this.dealOne("DEALER", true);
 
         this._state = State.PLAY;
 
@@ -305,6 +316,26 @@ export default class Game {
         } else {
             this._dealerHand.addCard(card);
         }
+        this.refreshTotals();
+    }
+
+    // ---------- Totals ----------
+
+    private refreshTotals(): void {
+        for (let i = 0; i < this._player.getNumberHands(); i++) {
+            Board.showTotal("PLAYER", i, this.totalText(this._player.getHand(i).getScore()));
+        }
+        const upcard = this._dealerHand.getCards()[0];
+        if (!upcard) return;
+        // While the hole card is face down, only the first card counts.
+        const visible = this._holeHidden || this._dealerHand.size() < 2 ? new Hand() : this._dealerHand;
+        if (visible !== this._dealerHand) visible.addCard(upcard);
+        Board.showTotal("DEALER", 0, this.totalText(visible.getScore()));
+    }
+
+    private totalText(scores: number[]): string {
+        const valid = scores.filter((s) => s <= 21);
+        return valid.length > 0 ? valid.join(" or ") : Math.min(...scores).toString();
     }
 
     canSplit(): boolean {
@@ -377,6 +408,7 @@ export default class Game {
         this.refreshBet();
 
         await Board.splitCards();
+        this.refreshTotals();
         // After splitCards, move chips out of the right panel and into a pile under each hand.
         const handBets: number[] = [];
         for (let i = 0; i < this._player.getNumberHands(); i++) {
@@ -434,6 +466,7 @@ export default class Game {
         if (this._holeHidden) {
             await Board.revealHoleCard();
             this._holeHidden = false;
+            this.refreshTotals();
         }
 
         // Skip dealer draws if every player hand has already busted.
@@ -564,47 +597,6 @@ export default class Game {
         Board.clearChipStack();
         await Board.clearHands();
         await this.openBet();
-    }
-
-    // ---------- Hover score display ----------
-
-    displayScore(handEl: HTMLElement): void {
-        const scoreEl = requireEl("score");
-        const parent = handEl.parentElement;
-        if (!parent) return;
-
-        let scores: number[];
-        if (parent.id === "dealerHand") {
-            if (this._holeHidden) {
-                const upcard = this._dealerHand.getCards()[0];
-                if (!upcard) return;
-                scores = upcard.isAce() ? [1, 11] : [upcard.getScore()];
-            } else {
-                scores = this._dealerHand.getScore();
-            }
-        } else if (parent.id === "playerHand") {
-            const idx = parseInt(handEl.dataset.hand ?? "0", 10);
-            scores = this._player.getHand(idx).getScore();
-        } else {
-            return;
-        }
-
-        let text: string;
-        if (scores.length > 1) {
-            const valid = scores.filter((s) => s <= 21);
-            text = valid.length > 0 ? valid.join(" or ") : Math.min(...scores).toString();
-        } else {
-            text = scores[0].toString();
-        }
-
-        scoreEl.textContent = text;
-        scoreEl.classList.add("show");
-    }
-
-    hideScore(): void {
-        const scoreEl = requireEl("score");
-        scoreEl.textContent = "";
-        scoreEl.classList.remove("show");
     }
 
     // ---------- Mode + strategy feedback ----------
@@ -786,13 +778,13 @@ export default class Game {
         if (!hint) return;
         hint.classList.remove("neutral", "correct", "wrong");
         if (correct) {
-            hint.textContent = `✓ Correct — ${chosen}`;
+            hint.textContent = `Right, ${chosen.toLowerCase()}.`;
             hint.classList.add("show", "correct");
         } else {
             const idealLabel = advice.action === advice.ideal
                 ? advice.ideal
-                : `${advice.ideal} (legal here: ${advice.action})`;
-            hint.textContent = `✗ Best was ${idealLabel} — you played ${chosen}`;
+                : `${advice.ideal}, or ${advice.action} here`;
+            hint.textContent = `Best was ${idealLabel.toLowerCase()}. You played ${chosen.toLowerCase()}.`;
             hint.classList.add("show", "wrong");
         }
     }
@@ -800,6 +792,7 @@ export default class Game {
     private refreshModeUI(): void {
         document.querySelectorAll<HTMLButtonElement>(".modeButton").forEach((btn) => {
             btn.classList.toggle("active", btn.dataset.mode === this._mode);
+            btn.setAttribute("aria-pressed", String(btn.dataset.mode === this._mode));
         });
         const board = document.getElementById("boardGame");
         if (board) {
@@ -850,7 +843,7 @@ export default class Game {
         if (totalEl) totalEl.textContent = s.total.toString();
         if (accuracyEl) {
             accuracyEl.textContent = s.total === 0
-                ? "—"
+                ? "–"
                 : `${Math.round((s.correct / s.total) * 100)}%`;
         }
         if (streakEl) streakEl.textContent = s.streak.toString();
@@ -860,9 +853,8 @@ export default class Game {
     private refreshLearningHint(advice: StrategyAdvice): void {
         const hint = document.getElementById("learningHint");
         if (!hint) return;
-        const detail = advice.note ? ` — ${advice.note}` : "";
-        const idealSuffix = advice.action === advice.ideal ? "" : ` (ideal: ${advice.ideal})`;
-        hint.textContent = `Recommended: ${advice.action}${idealSuffix}${detail}`;
+        const detail = advice.note ? ` ${advice.note}.` : "";
+        hint.textContent = `Best move: ${advice.action.toLowerCase()}.${detail}`;
         hint.classList.add("show");
     }
 
@@ -876,7 +868,7 @@ export default class Game {
         if (!hint) return;
         hint.classList.remove("correct", "wrong");
         hint.classList.add("neutral");
-        hint.textContent = "Your turn — pick the best move";
+        hint.textContent = "Your turn. What's the best move?";
         hint.classList.add("show");
     }
 
@@ -900,7 +892,11 @@ export default class Game {
         const cell = chart.querySelector<HTMLElement>(
             `[data-row="${rowKey}"][data-col="${dKey}"]`,
         );
-        if (cell) cell.classList.add("current");
+        if (cell) {
+            cell.classList.add("current");
+            const scroll = cell.closest<HTMLElement>(".chartScroll");
+            if (scroll) scroll.scrollTop = cell.offsetTop - scroll.clientHeight / 2;
+        }
         const rowHeader = chart.querySelector<HTMLElement>(
             `[data-row-header="${rowKey}"]`,
         );

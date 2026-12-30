@@ -1,36 +1,16 @@
-# Blackjack Game
+# Blackjack
 
-## Description
+A blackjack table in TypeScript, with no framework. Play against the dealer, learn basic strategy, or test yourself on it.
 
-This project is a **Blackjack** game developed using **TypeScript**, where you play against the dealer following the classic rules of Blackjack. The goal is simple: get as close to 21 as possible without going over, and beat the dealer in the process.
+![The table, with a hand in play](docs/screenshot.png)
 
-![Screenshot of the baord game](https://swan-maillard.github.io/static/media/project1.ed6ade7332c6a42e6fc3.png)
+- **Play**: bet chips from a $1,000 bankroll, then hit, stand, double or split (up to three hands). Blackjack pays 3 to 2, and the dealer draws to 16.
+- **Learn the strategy**: the best move is marked on the buttons and on the strategy chart.
+- **Test yourself**: you choose first, then you see whether it was the best move. Your score stays in the browser.
 
-### Key Features:
-- **Classic Blackjack Rules**: 
-  - Both the player and the dealer aim to reach a hand value closest to 21 without exceeding it.
-  - If a hand exceeds 21, it's a bust, and that player loses.
-- **Player Actions**:
-  - **Hit**: Draw another card to improve your hand.
-  - **Stay**: Keep your current hand.
-  - **Double Down**: Double your bet and receive one final card.
-  - **Split**: If your initial two cards have the same value, split them into two separate hands.
-- **Dealer's Play**:
-  - The dealer must hit until they reach a total of 17 or higher.
-  
+The cards are drawn as SVG in `src/components/CardFace.ts`. The strategy tables are in `src/components/Strategy.ts`.
+
 For more details on Blackjack rules, check out [this Wikipedia page](https://en.wikipedia.org/wiki/Blackjack).
-
-## Planned Future Features
-
-1. **Virtual Money System**:
-   - Players will start with a fixed amount of virtual money.
-   - Place bets before each round, with winnings and losses calculated based on the game outcome.
-   - Track your balance as you play multiple rounds, adding a more strategic layer to the game.
-
-2. **Optimal Strategy Feedback**:
-   - Provide real-time feedback on the player’s decisions, helping them improve their game by suggesting optimal moves based on Blackjack strategy charts.
-   - Guide users to make statistically better choices (e.g., when to hit, stay, or double down).
-   - Learn more about Blackjack basic strategy [here](https://www.blackjackapprenticeship.com/blackjack-strategy-charts/).
 
 ## Installation & Setup
 
@@ -58,7 +38,7 @@ Follow these steps to run the project locally:
 
 5. **Start the game**:
    ```bash
-   npm start
+   npm run dev
    ```
 
 6. **Open the game**:  

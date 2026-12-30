@@ -18,6 +18,8 @@
     "webpack-dev-server": "^4.9.3"
   },
   "dependencies": {
+    "@fontsource/bodoni-moda": "^6.0.1",
+    "@fontsource/familjen-grotesk": "^6.0.2",
     "html-webpack-plugin": "^5.5.0"
   }
 }
