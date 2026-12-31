@@ -1,6 +1,4 @@
-import "@fontsource/bodoni-moda/latin-700.css";
-import "@fontsource/familjen-grotesk/latin-500.css";
-import "@fontsource/familjen-grotesk/latin-700.css";
+import "@fontsource-variable/inter/wght.css";
 import "./assets/style.css";
 import Game, { Mode } from "./components/Game";
 import {
@@ -14,12 +12,7 @@ window.addEventListener("load", () => {
     buildStrategyChart();
 
     const game = new Game();
-    void game.start(1000, 6).then(() => {
-        // The first hand is dealt for you, so the table isn't empty when you sit down.
-        if (game.getMode() !== Mode.FREE) return;
-        game.addToPendingBet(25);
-        void game.confirmBet();
-    });
+    void game.start(1000, 6);
 
     const byId = <T extends HTMLElement = HTMLElement>(id: string): T | null =>
         document.getElementById(id) as T | null;
@@ -65,6 +58,35 @@ window.addEventListener("load", () => {
     byId("resetYesButton")?.addEventListener("click", () => {
         game.resetTrainingStats();
         showResetConfirm(false);
+    });
+
+    let cardHover: HTMLElement | null = null;
+    document.body.addEventListener("mousemove", (e) => {
+        const target = e.target as HTMLElement | null;
+        if (!target) return;
+
+        const cardEl = target.classList.contains("card")
+            ? target
+            : (target.closest(".card") as HTMLElement | null);
+
+        if (cardEl) {
+            const hand = cardEl.parentElement;
+            if (hand && hand.classList.contains("hand2")) {
+                if (cardHover && cardHover !== hand) {
+                    cardHover.classList.remove("hover");
+                }
+                hand.classList.add("hover");
+                game.displayScore(hand);
+                cardHover = hand;
+                return;
+            }
+        }
+
+        if (cardHover) {
+            cardHover.classList.remove("hover");
+            game.hideScore();
+            cardHover = null;
+        }
     });
 });
 

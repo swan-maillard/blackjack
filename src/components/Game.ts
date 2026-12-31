@@ -135,6 +135,7 @@ export default class Game {
         if (this.canDouble()) this._buttons.DOUBLE.classList.remove("disabled");
         if (this.canSplit()) this._buttons.SPLIT.classList.remove("disabled");
         this.syncDisabled();
+        this.refreshTotals();
 
         // In learning mode, glow the recommended button and update the chart panel.
         if (this._mode === Mode.LEARNING) {
@@ -321,16 +322,17 @@ export default class Game {
 
     // ---------- Totals ----------
 
+    /** The total of each side, next to its name on the table. */
     private refreshTotals(): void {
-        for (let i = 0; i < this._player.getNumberHands(); i++) {
-            Board.showTotal("PLAYER", i, this.totalText(this._player.getHand(i).getScore()));
-        }
         const upcard = this._dealerHand.getCards()[0];
-        if (!upcard) return;
-        // While the hole card is face down, only the first card counts.
-        const visible = this._holeHidden || this._dealerHand.size() < 2 ? new Hand() : this._dealerHand;
-        if (visible !== this._dealerHand) visible.addCard(upcard);
-        Board.showTotal("DEALER", 0, this.totalText(visible.getScore()));
+        const dealer = !upcard ? "" : this.totalText(
+            this._holeHidden || this._dealerHand.size() < 2
+                ? (upcard.isAce() ? [1, 11] : [upcard.getScore()])
+                : this._dealerHand.getScore(),
+        );
+        const hand = this._player.getHand(this._currentPlayerHand);
+        requireEl("dealerTotal").textContent = dealer;
+        requireEl("playerTotal").textContent = hand && hand.size() > 0 ? this.totalText(hand.getScore()) : "";
     }
 
     private totalText(scores: number[]): string {
@@ -408,7 +410,6 @@ export default class Game {
         this.refreshBet();
 
         await Board.splitCards();
-        this.refreshTotals();
         // After splitCards, move chips out of the right panel and into a pile under each hand.
         const handBets: number[] = [];
         for (let i = 0; i < this._player.getNumberHands(); i++) {
@@ -569,6 +570,7 @@ export default class Game {
         this.refreshRound();
         this.refreshBet();
         Board.clearChipStack();
+        this.refreshTotals();
         await Board.clearHands();
         if (this._deck.getNbCards() < RESHUFFLE_THRESHOLD) {
             this.initDeck();
@@ -597,6 +599,39 @@ export default class Game {
         Board.clearChipStack();
         await Board.clearHands();
         await this.openBet();
+    }
+
+    // ---------- Hover score display ----------
+
+    displayScore(handEl: HTMLElement): void {
+        const scoreEl = requireEl("score");
+        const parent = handEl.parentElement;
+        if (!parent) return;
+
+        let scores: number[];
+        if (parent.id === "dealerHand") {
+            if (this._holeHidden) {
+                const upcard = this._dealerHand.getCards()[0];
+                if (!upcard) return;
+                scores = upcard.isAce() ? [1, 11] : [upcard.getScore()];
+            } else {
+                scores = this._dealerHand.getScore();
+            }
+        } else if (parent.id === "playerHand") {
+            const idx = parseInt(handEl.dataset.hand ?? "0", 10);
+            scores = this._player.getHand(idx).getScore();
+        } else {
+            return;
+        }
+
+        scoreEl.textContent = this.totalText(scores);
+        scoreEl.classList.add("show");
+    }
+
+    hideScore(): void {
+        const scoreEl = requireEl("score");
+        scoreEl.textContent = "";
+        scoreEl.classList.remove("show");
     }
 
     // ---------- Mode + strategy feedback ----------
@@ -783,7 +818,7 @@ export default class Game {
         } else {
             const idealLabel = advice.action === advice.ideal
                 ? advice.ideal
-                : `${advice.ideal}, or ${advice.action} here`;
+                : `${advice.ideal} (legal here: ${advice.action})`;
             hint.textContent = `Best was ${idealLabel.toLowerCase()}. You played ${chosen.toLowerCase()}.`;
             hint.classList.add("show", "wrong");
         }
@@ -892,11 +927,7 @@ export default class Game {
         const cell = chart.querySelector<HTMLElement>(
             `[data-row="${rowKey}"][data-col="${dKey}"]`,
         );
-        if (cell) {
-            cell.classList.add("current");
-            const scroll = cell.closest<HTMLElement>(".chartScroll");
-            if (scroll) scroll.scrollTop = cell.offsetTop - scroll.clientHeight / 2;
-        }
+        if (cell) cell.classList.add("current");
         const rowHeader = chart.querySelector<HTMLElement>(
             `[data-row-header="${rowKey}"]`,
         );

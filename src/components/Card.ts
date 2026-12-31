@@ -1,7 +1,16 @@
-import { cardFace } from "./CardFace";
-import { Suit } from "./Suit";
+export enum Suit {
+    Clubs = 0,
+    Diamonds = 1,
+    Hearts = 2,
+    Spades = 3,
+}
 
-export { Suit };
+const SUIT_SLUG: Record<Suit, string> = {
+    [Suit.Clubs]: "clubs",
+    [Suit.Diamonds]: "diamonds",
+    [Suit.Hearts]: "hearts",
+    [Suit.Spades]: "spades",
+};
 
 export default class Card {
     private readonly _value: number;
@@ -16,9 +25,8 @@ export default class Card {
         return this._value === 1;
     }
 
-    /** The front of the card, as SVG markup. */
-    getFace(): string {
-        return cardFace(this._value, this._suit);
+    getUrl(): string {
+        return require(`../assets/images/cards/card-${SUIT_SLUG[this._suit]}-${this._value}.png`);
     }
 
     getScore(): number {

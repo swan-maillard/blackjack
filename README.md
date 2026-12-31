@@ -8,7 +8,7 @@ A blackjack table in TypeScript, with no framework. Play against the dealer, lea
 - **Learn the strategy**: the best move is marked on the buttons and on the strategy chart.
 - **Test yourself**: you choose first, then you see whether it was the best move. Your score stays in the browser.
 
-The cards are drawn as SVG in `src/components/CardFace.ts`. The strategy tables are in `src/components/Strategy.ts`.
+The strategy tables are in `src/components/Strategy.ts`.
 
 For more details on Blackjack rules, check out [this Wikipedia page](https://en.wikipedia.org/wiki/Blackjack).
 
