@@ -493,7 +493,6 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 .cell-D  { background: #55b3e6; color: #06202f; }
 .cell-Ds { background: #2ba5b5; color: #04191d; }
 .cell-P  { background: #3fae63; color: #04200e; }
-.cell-Ph { background: #a3c644; color: #15200a; }
 
 .chartTable th.current { color: #fff; background: #1f7a48; }
 .chartTable td.current { outline: 3px solid #fff; outline-offset: -1px; position: relative; z-index: 2; }

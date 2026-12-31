@@ -30,14 +30,16 @@ export const SOFT_ROWS: ReadonlyArray<number> = [20, 19, 18, 17, 16, 15, 14, 13]
 
 export const HARD_ROWS: ReadonlyArray<number> = [17, 16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5];
 
-// Cell encoding (H17 chart from blackjackapprenticeship.com):
+// These charts are worked out for the exact rules of this game by scripts/strategy.mjs: six decks, the dealer stands on
+// every 17, doubling after a split is allowed, and a dealer blackjack also takes doubled and split bets. That last rule
+// is why you don't double 11 or split eights against a ten or an ace.
+//
 //   H  = Hit
 //   S  = Stand
-//   D  = Double if allowed, else Hit
-//   Ds = Double if allowed, else Stand
+//   D  = Double if you still can, else Hit
+//   Ds = Double if you still can, else Stand
 //   P  = Split
-//   Ph = Split if double-after-split allowed, else Hit
-export type Cell = "H" | "S" | "D" | "Ds" | "P" | "Ph";
+export type Cell = "H" | "S" | "D" | "Ds" | "P";
 
 function rowAll(c: Cell): Record<string, Cell> {
     const r: Record<string, Cell> = {};
@@ -55,19 +57,19 @@ export const PAIR_CHART: Record<string, Record<string, Cell>> = {
     "A,A":   rowAll("P"),
     "10,10": rowAll("S"),
     "9,9":   row("P", "P", "P", "P", "P", "S", "P", "P", "S", "S"),
-    "8,8":   rowAll("P"),
+    "8,8":   row("P", "P", "P", "P", "P", "P", "P", "P", "H", "H"),
     "7,7":   row("P", "P", "P", "P", "P", "P", "H", "H", "H", "H"),
-    "6,6":   row("Ph","P", "P", "P", "P", "H", "H", "H", "H", "H"),
+    "6,6":   row("P", "P", "P", "P", "P", "H", "H", "H", "H", "H"),
     "5,5":   row("D", "D", "D", "D", "D", "D", "D", "D", "H", "H"),
-    "4,4":   row("H", "H", "H", "Ph","Ph","H", "H", "H", "H", "H"),
-    "3,3":   row("Ph","Ph","P", "P", "P", "P", "H", "H", "H", "H"),
-    "2,2":   row("Ph","Ph","P", "P", "P", "P", "H", "H", "H", "H"),
+    "4,4":   row("H", "H", "H", "P", "P", "H", "H", "H", "H", "H"),
+    "3,3":   row("P", "P", "P", "P", "P", "P", "H", "H", "H", "H"),
+    "2,2":   row("P", "P", "P", "P", "P", "P", "H", "H", "H", "H"),
 };
 
 export const SOFT_CHART: Record<number, Record<string, Cell>> = {
     20: rowAll("S"),
-    19: row("S", "S", "S", "S", "Ds","S", "S", "S", "S", "S"),
-    18: row("Ds","Ds","Ds","Ds","Ds","S", "S", "H", "H", "H"),
+    19: rowAll("S"),
+    18: row("S", "Ds","Ds","Ds","Ds","S", "S", "H", "H", "H"),
     17: row("H", "D", "D", "D", "D", "H", "H", "H", "H", "H"),
     16: row("H", "H", "D", "D", "D", "H", "H", "H", "H", "H"),
     15: row("H", "H", "D", "D", "D", "H", "H", "H", "H", "H"),
@@ -82,7 +84,7 @@ export const HARD_CHART: Record<number, Record<string, Cell>> = {
     14: row("S", "S", "S", "S", "S", "H", "H", "H", "H", "H"),
     13: row("S", "S", "S", "S", "S", "H", "H", "H", "H", "H"),
     12: row("H", "H", "S", "S", "S", "H", "H", "H", "H", "H"),
-    11: row("D", "D", "D", "D", "D", "D", "D", "D", "D", "D"),
+    11: row("D", "D", "D", "D", "D", "D", "D", "D", "H", "H"),
     10: row("D", "D", "D", "D", "D", "D", "D", "D", "H", "H"),
     9:  row("H", "D", "D", "D", "D", "H", "H", "H", "H", "H"),
     8:  rowAll("H"),
@@ -165,17 +167,14 @@ function resolveCell(
             action = ctx.canSplit ? "SPLIT" : fallbackWithoutPair(ctx);
             if (!ctx.canSplit) note = "Split if allowed, otherwise play as total";
             break;
-        case "Ph":
-            ideal = "SPLIT";
-            action = ctx.canSplit ? "SPLIT" : "HIT";
-            if (!ctx.canSplit) note = "Split if double-after-split allowed, otherwise Hit";
-            break;
     }
 
     return { action, ideal, category, playerKey, dealerKey: dKey, note };
 }
 
 function fallbackWithoutPair(ctx: StrategyContext): StrategyAction {
+    // Two aces that can't be split are a soft 12: no card can bust it.
+    if (ctx.playerCards[0].isAce()) return "HIT";
     const dKey = dealerKey(ctx.dealerUpcard);
     if (isSoft(ctx.playerCards)) {
         const total = Math.min(20, softTotal(ctx.playerCards));
